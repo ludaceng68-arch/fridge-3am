@@ -444,12 +444,41 @@ def write_png(path, rgb):
     return len(png)
 
 
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def verify_png(path, expected_size):
+    """Read the PNG back and fail loudly if it is missing or corrupt.
+
+    Checks the file exists, is non-empty, starts with the PNG magic
+    bytes, and has exactly the size write_png reported. Raises
+    RuntimeError (non-zero exit) on any mismatch instead of silently
+    leaving a truncated or non-PNG file behind.
+    """
+    if not os.path.isfile(path):
+        raise RuntimeError(f"verify failed: {path} does not exist")
+    with open(path, "rb") as f:
+        head = f.read(len(PNG_MAGIC))
+    actual_size = os.path.getsize(path)
+    if actual_size == 0:
+        raise RuntimeError(f"verify failed: {path} is empty")
+    if head != PNG_MAGIC:
+        raise RuntimeError(
+            f"verify failed: {path} has bad PNG magic {head!r}")
+    if actual_size != expected_size:
+        raise RuntimeError(
+            f"verify failed: {path} is {actual_size} bytes, "
+            f"expected {expected_size}")
+    return actual_size
+
+
 def main():
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or os.path.dirname(
         os.path.abspath(__file__))
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "fridge-3am.png")
     size = write_png(path, downsample(draw()))
+    verify_png(path, size)
     print(f"wrote {path} ({W}x{H}, {size} bytes)")
 
 
