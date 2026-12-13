@@ -458,7 +458,8 @@ def verify_png(path, expected_size):
     if not os.path.isfile(path):
         raise RuntimeError(f"verify failed: {path} does not exist")
     with open(path, "rb") as f:
-        head = f.read(len(PNG_MAGIC))
+        data = f.read()
+    head = data[:len(PNG_MAGIC)]
     actual_size = os.path.getsize(path)
     if actual_size == 0:
         raise RuntimeError(f"verify failed: {path} is empty")
@@ -469,6 +470,17 @@ def verify_png(path, expected_size):
         raise RuntimeError(
             f"verify failed: {path} is {actual_size} bytes, "
             f"expected {expected_size}")
+    # IHDR must declare exactly W x H, and the file must end with IEND,
+    # so a truncated or wrong-size render fails here instead of shipping.
+    if data[12:16] != b"IHDR":
+        raise RuntimeError(f"verify failed: {path} missing IHDR chunk")
+    ihdr_w, ihdr_h = struct.unpack(">II", data[16:24])
+    if (ihdr_w, ihdr_h) != (W, H):
+        raise RuntimeError(
+            f"verify failed: {path} is {ihdr_w}x{ihdr_h}, "
+            f"expected {W}x{H}")
+    if b"IEND" not in data[-16:]:
+        raise RuntimeError(f"verify failed: {path} missing IEND chunk")
     return actual_size
 
 
